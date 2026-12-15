@@ -108,9 +108,10 @@ class BeliefEngine:
         self.use_opponent_model = use_opponent_model
         self.opponent_alpha = opponent_alpha
         self.rng = random.Random(seed)
+        self.last_marginals = None
         self.method = method  # "sample" | "enumerate" | "dp"
 
-    def infer(self, obs: Observation) -> Belief:
+    def infer(self, obs: Observation, *, deadline: float | None = None) -> Belief:
         cons = constraints_from_obs(obs)
         weight = (
             weight_fn(obs, cons, alpha=self.opponent_alpha)
@@ -123,20 +124,21 @@ class BeliefEngine:
             worlds = enumerate_consistent(obs, cons)
             samples = [(asn, 1.0) for asn in worlds[: self.n_samples]]
             if not samples:
-                samples = sample_worlds(obs, self.n_samples, self.rng, cons, opponent_weight=weight)
+                samples = sample_worlds(obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline)
             marg, _n = exact_marginals(obs, cons)
         elif self.method == "dp":
             samples = sample_worlds(
-                obs, self.n_samples, self.rng, cons, opponent_weight=weight
+                obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline
             )
             marg, _n = dp_marginals(obs, cons)
         else:
             samples = sample_worlds(
-                obs, self.n_samples, self.rng, cons, opponent_weight=weight
+                obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline
             )
             marg = _marginals_from_samples(obs.spec, cons, samples)
         if self.use_opponent_model and samples:
             marg = _marginals_from_samples(obs.spec, cons, samples)
+        self.last_marginals = marg
         return Belief(obs=obs, cons=cons, samples=samples, marginals=marg)
 
 

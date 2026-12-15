@@ -43,6 +43,9 @@ class GreedyAgent(Agent):
         if transfers:
             return transfers[self.rng.randrange(len(transfers))]
         belief = self.engine.infer(obs)
+        return self.choose_from_belief(obs, belief)
+
+    def choose_from_belief(self, obs: Observation, belief: Belief) -> Move:
         claim = _best_claim(obs, belief, self.claim_threshold)
         if claim is not None:
             return claim

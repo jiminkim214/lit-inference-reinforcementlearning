@@ -378,7 +378,7 @@ def apply_move(state: GameState, move: Move, record: bool = True) -> GameState:
     if kind == "ask":
         return _apply_ask(state, move[1], move[2], record)
     if kind == "claim":
-        return _apply_claim(state, move[1], move[2], record)
+        return _apply_claim(state, move[1], tuple(move[2]), record)
     if kind == "pass":
         return _apply_pass(state, move[1], "pass", record)
     if kind == "designate":

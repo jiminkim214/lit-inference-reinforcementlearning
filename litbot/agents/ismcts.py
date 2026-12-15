@@ -42,13 +42,13 @@ class _Node:
         self.w: dict[Move, float] = {}
         self.avail: dict[Move, int] = {}
 
-    def ucb(self, move: Move, expl: float) -> float:
+    def ucb(self, move: Move, expl: float, perspective: int = 1) -> float:
         visits = self.n.get(move, 0)
         avail = self.avail.get(move, 1)
         if visits == 0:
             return float("inf")
         q = self.w[move] / visits
-        return q + expl * math.sqrt(math.log(avail) / visits)
+        return perspective * q + expl * math.sqrt(math.log(avail) / visits)
 
 
 class ISMCTSAgent(Agent):
@@ -83,6 +83,7 @@ class ISMCTSAgent(Agent):
             self.name = "ismcts-om"
 
     def select(self, obs: Observation) -> Move:
+        deadline = None if self.time_budget is None else time.perf_counter() + self.time_budget
         solo = _solo_claims(obs)
         if solo:
             return solo[0]
@@ -90,22 +91,24 @@ class ISMCTSAgent(Agent):
         if transfers:
             return transfers[self.rng.randrange(len(transfers))]
 
-        belief = self.engine.infer(obs)
+        belief = self.engine.infer(obs, deadline=deadline)
         worlds = belief.sampled_state_hands()
         if not worlds:
-            return self._greedy.select(obs)
+            return self._greedy.choose_from_belief(obs, belief)
 
         root = _Node()
         team = obs.spec.team(obs.player)
-        deadline = (
-            time.perf_counter() + self.time_budget if self.time_budget else None
-        )
+        weights = [weight for _, weight in worlds]
+        weighted = len(set(weights)) > 1
         n_iter = 0
         target = self.iterations
         while n_iter < target:
             if deadline is not None and time.perf_counter() >= deadline:
                 break
-            hands, _w = worlds[n_iter % len(worlds)]
+            if weighted:
+                hands, _ = self.rng.choices(worlds, weights=weights, k=1)[0]
+            else:
+                hands, _ = worlds[n_iter % len(worlds)]
             world = state_from_sample(obs, hands)
             self._iterate(root, world, team, belief)
             n_iter += 1
@@ -113,7 +116,7 @@ class ISMCTSAgent(Agent):
                 break
 
         if not root.n:
-            return self._greedy.select(obs)
+            return self._greedy.choose_from_belief(obs, belief)
         best = max(root.n.items(), key=lambda kv: kv[1])[0]
         return best
 
@@ -143,7 +146,9 @@ class ISMCTSAgent(Agent):
                 s = apply_move(s, move, record=False)
                 node = child
                 break
-            move = max(moves, key=lambda m: node.ucb(m, self.exploration))
+            # Rewards are stored from the root team's perspective.
+            perspective = 1 if s.spec.team(s.current_player) == root_team else -1
+            move = max(moves, key=lambda m: node.ucb(m, self.exploration, perspective))
             path.append((node, move))
             s = apply_move(s, move, record=False)
             node = node.children[move]

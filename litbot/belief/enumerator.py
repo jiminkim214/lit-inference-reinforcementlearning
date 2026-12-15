@@ -7,6 +7,7 @@ and forbidden-location constraints, then filtered by history replay.
 
 from __future__ import annotations
 
+import time
 from typing import Iterator
 
 from litbot.belief.constraints import (
@@ -47,7 +48,8 @@ def iter_assignments(
 
 
 def enumerate_consistent(
-    obs: Observation, cons: Constraints | None = None, limit: int | None = None
+    obs: Observation, cons: Constraints | None = None, limit: int | None = None,
+    *, deadline: float | None = None
 ) -> list[dict[int, int]]:
     cons = cons or constraints_from_obs(obs)
     unknown = cons.unknown_cards()
@@ -56,6 +58,8 @@ def enumerate_consistent(
         return []
     out: list[dict[int, int]] = []
     for asn in iter_assignments(unknown, cap, cons.is_forbidden):
+        if deadline is not None and time.perf_counter() >= deadline:
+            break
         if assignment_consistent(obs, asn, cons):
             out.append(asn)
             if limit is not None and len(out) >= limit:

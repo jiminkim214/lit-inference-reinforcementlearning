@@ -9,6 +9,7 @@ back to exact enumeration.
 from __future__ import annotations
 
 import random
+import time
 from typing import Optional
 
 from litbot.belief.constraints import (
@@ -23,13 +24,15 @@ ENUMERATE_MAX_UNKNOWN = 7
 
 
 def _random_assignment(
-    cons: Constraints, rng: random.Random, attempts: int = 4000
+    cons: Constraints, rng: random.Random, attempts: int = 4000, *, deadline: float | None = None
 ) -> Optional[dict[int, int]]:
     unknown = cons.unknown_cards()
     if not unknown:
         return {}
     n_p = cons.spec.n_players
     for _ in range(attempts):
+        if deadline is not None and time.perf_counter() >= deadline:
+            return None
         cap = cons.remaining_capacity()
         if any(c < 0 for c in cap):
             return None
@@ -73,6 +76,7 @@ def sample_worlds(
     burn: int = 80,
     sweep: int = 24,
     opponent_weight=None,
+    deadline: float | None = None,
 ) -> list[tuple[dict[int, int], float]]:
     """Return a list of (assignment, weight).
 
@@ -81,7 +85,7 @@ def sample_worlds(
     cons = cons or constraints_from_obs(obs)
     unknown = cons.unknown_cards()
     if len(unknown) <= ENUMERATE_MAX_UNKNOWN:
-        worlds = enumerate_consistent(obs, cons)
+        worlds = enumerate_consistent(obs, cons, deadline=deadline)
         if not worlds:
             return []
         out = []
@@ -94,13 +98,15 @@ def sample_worlds(
             out.append((asn, w))
         return out
 
-    asn = _random_assignment(cons, rng)
+    asn = _random_assignment(cons, rng, deadline=deadline)
     if asn is None:
         return []
 
     # Mix until we land on a history-consistent state.
     consistent = None
     for _ in range(max(burn * 8, 400)):
+        if deadline is not None and time.perf_counter() >= deadline:
+            break
         for _s in range(sweep):
             _swap(asn, cons, rng)
         if assignment_consistent(obs, asn, cons):
@@ -116,6 +122,8 @@ def sample_worlds(
     max_tries = max(n_samples * 20, 200)
     while len(samples) < n_samples and guard < max_tries:
         guard += 1
+        if deadline is not None and time.perf_counter() >= deadline:
+            break
         for _s in range(sweep):
             _swap(asn, cons, rng)
         if not assignment_consistent(obs, asn, cons):
