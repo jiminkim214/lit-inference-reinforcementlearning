@@ -80,3 +80,13 @@ RULES.md         edge-case rules spec
 ```
 
 The reinforcement-learning stretch goal is optional and sits in `litbot/rl`. Train it only after the belief and search stack is working.
+
+## Final report experiments
+
+See the [evaluation protocol](experiments/README.md) for paired tournaments,
+matched belief calibration, time and iteration budgets, and report figures.
+Run the pilot from the repository root with the dependencies installed.
+
+```bash
+python scripts/experiment.py experiments/pilot.json --out results/runs/verified
+```
