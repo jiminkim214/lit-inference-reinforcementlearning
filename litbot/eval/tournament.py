@@ -10,7 +10,7 @@ from typing import Optional, Sequence
 
 from litbot.agents.factory import make_agent
 from litbot.cards import Spec, STANDARD
-from litbot.game import play_game
+from litbot.game import AskEvent, ClaimEvent, play_game
 
 
 @dataclass
@@ -40,12 +40,16 @@ class _TimedAgent:
         start = time.perf_counter()
         move = self.agent.select(obs)
         entry = {"player": obs.player, "seconds": time.perf_counter() - start}
+        engine = getattr(self.agent, "engine", None)
+        if engine is not None and engine.last_marginals is not None:
+            entry["inference_seconds"] = engine.last_seconds
+            entry["samples"] = engine.last_samples
         if self.replay:
             entry["move"] = move
-            engine = getattr(self.agent, "engine", None)
             if engine is not None:
                 entry["marginals"] = engine.last_marginals
-                engine.last_marginals = None
+        if engine is not None:
+            engine.last_marginals = None
         self.decisions.append(entry)
         return move
 
@@ -69,6 +73,11 @@ def play_match(
     t0 = time.perf_counter()
     state = play_game(agents, spec=spec, seed=seed, max_plies=max_plies)
     dt = time.perf_counter() - t0
+    for entry, event in zip(decisions, state.history, strict=True):
+        if isinstance(event, AskEvent):
+            entry["ask"] = event.success
+        elif isinstance(event, ClaimEvent):
+            entry["claim"] = event.named == event.actual
     return GameResult(
         seed=seed,
         names=list(names),

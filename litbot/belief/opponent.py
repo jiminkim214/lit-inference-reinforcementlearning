@@ -11,25 +11,29 @@ proportional to (cards of that half-suit in the asker's hand at that time)^alpha
 
 from __future__ import annotations
 
+import math
+
 from litbot.belief.constraints import reconstruct_initial
 from litbot.cards import popcount
 from litbot.game import AskEvent, ClaimEvent, Observation
 
 
-def likelihood_of_history(
+def log_likelihood(
     obs: Observation,
     current_hands: list[int],
     alpha: float = 1.5,
 ) -> float:
     spec = obs.spec
     hands = reconstruct_initial(current_hands, obs)
-    like = 1.0
+    like = 0.0
     for event in obs.history:
         if isinstance(event, AskEvent):
             hs = spec.halfsuit_of(event.card)
             n = popcount(hands[event.asker] & spec.halfsuit_mask(hs))
             # Must be >= 1 if the deal is consistent; still guard.
-            like *= (max(n, 0) ** alpha)
+            if not n:
+                return -math.inf
+            like += alpha * math.log(n)
             bit = 1 << event.card
             if event.success:
                 hands[event.target] &= ~bit
@@ -42,11 +46,17 @@ def likelihood_of_history(
     return like
 
 
-def weight_fn(obs: Observation, cons, alpha: float = 1.5):
+def likelihood_of_history(obs, current_hands, alpha=1.5):
+    return math.exp(log_likelihood(obs, current_hands, alpha))
+
+
+def reweight(obs, cons, samples, alpha):
+    """Subtract the maximum log likelihood to avoid overflow on long games."""
     from litbot.belief.constraints import hands_from_assignment
 
-    def _w(assignment: dict[int, int]) -> float:
-        hands = hands_from_assignment(obs, assignment, cons)
-        return likelihood_of_history(obs, hands, alpha=alpha)
-
-    return _w
+    logs = [log_likelihood(obs, hands_from_assignment(obs, a, cons), alpha)
+            for a, _ in samples]
+    peak = max(logs, default=-math.inf)
+    if peak == -math.inf:
+        return []
+    return [(a, math.exp(log_w - peak)) for (a, _), log_w in zip(samples, logs)]

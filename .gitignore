@@ -10,3 +10,5 @@ results/*.json
 results/*.npz
 results/*.png
 !results/README.md
+
+results/runs/

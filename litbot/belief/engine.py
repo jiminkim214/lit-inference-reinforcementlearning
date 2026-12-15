@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -13,7 +14,7 @@ from litbot.belief.constraints import (
 )
 from litbot.belief.counting import dp_marginals
 from litbot.belief.enumerator import exact_marginals
-from litbot.belief.opponent import weight_fn
+from litbot.belief.opponent import reweight
 from litbot.belief.sampler import sample_worlds
 from litbot.cards import Spec
 from litbot.game import Observation
@@ -112,32 +113,31 @@ class BeliefEngine:
         self.method = method  # "sample" | "enumerate" | "dp"
 
     def infer(self, obs: Observation, *, deadline: float | None = None) -> Belief:
+        start = time.perf_counter()
         cons = constraints_from_obs(obs)
-        weight = (
-            weight_fn(obs, cons, alpha=self.opponent_alpha)
-            if self.use_opponent_model
-            else None
-        )
         if self.method == "enumerate":
             from litbot.belief.enumerator import enumerate_consistent
 
             worlds = enumerate_consistent(obs, cons)
             samples = [(asn, 1.0) for asn in worlds[: self.n_samples]]
             if not samples:
-                samples = sample_worlds(obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline)
+                samples = sample_worlds(obs, self.n_samples, self.rng, cons, deadline=deadline)
             marg, _n = exact_marginals(obs, cons)
         elif self.method == "dp":
             samples = sample_worlds(
-                obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline
+                obs, self.n_samples, self.rng, cons, deadline=deadline
             )
             marg, _n = dp_marginals(obs, cons)
         else:
             samples = sample_worlds(
-                obs, self.n_samples, self.rng, cons, opponent_weight=weight, deadline=deadline
+                obs, self.n_samples, self.rng, cons, deadline=deadline
             )
             marg = _marginals_from_samples(obs.spec, cons, samples)
         if self.use_opponent_model and samples:
+            samples = reweight(obs, cons, samples, self.opponent_alpha)
             marg = _marginals_from_samples(obs.spec, cons, samples)
+        self.last_samples = len(samples)
+        self.last_seconds = time.perf_counter() - start
         self.last_marginals = marg
         return Belief(obs=obs, cons=cons, samples=samples, marginals=marg)
 

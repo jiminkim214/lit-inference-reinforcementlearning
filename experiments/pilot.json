@@ -1,0 +1,11 @@
+{
+  "deck": 48, "seed": 0, "deals": 1, "max_plies": 300, "samples": 8,
+  "iterations": 10, "pimc_depth": 1, "calibration_games": 1, "snapshots": 6,
+  "conditions": {
+    "baseline": {"teams": ["greedy", "random"]},
+    "search": {"teams": ["ismcts", "greedy"]},
+    "timed": {"teams": ["ismcts", "pimc"], "seconds": 0.05},
+    "behavior": {"teams": ["ismcts-om", "ismcts"]},
+    "mixed": {"teams": ["ismcts+greedy+greedy", "greedy"]}
+  }
+}

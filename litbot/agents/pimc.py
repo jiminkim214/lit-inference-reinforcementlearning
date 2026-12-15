@@ -8,6 +8,7 @@ actions that are legal from the information set.
 from __future__ import annotations
 
 import random
+import time
 from collections import Counter
 from typing import Optional
 
@@ -35,7 +36,9 @@ class PIMCAgent(Agent):
         use_opponent_model: bool = False,
         seed: Optional[int] = None,
         claim_threshold: float = 0.9,
+        time_budget: Optional[float] = None,
     ):
+        self.time_budget = time_budget
         self.n_samples = n_samples
         self.inner_depth = inner_depth
         self.engine = BeliefEngine(
@@ -55,6 +58,9 @@ class PIMCAgent(Agent):
             self.name = "pimc-om"
 
     def select(self, obs: Observation) -> Move:
+        # Leave a small margin for one last action and vote aggregation.
+        deadline = None if self.time_budget is None else time.perf_counter() + max(
+            0, self.time_budget - min(.003, .05 * self.time_budget))
         solo = _solo_claims(obs)
         if solo:
             return solo[0]
@@ -62,30 +68,51 @@ class PIMCAgent(Agent):
         if transfers:
             return transfers[self.rng.randrange(len(transfers))]
 
-        belief = self.engine.infer(obs)
+        belief = self.engine.infer(obs, deadline=deadline)
         legal_asks = legal_asks_from(
             obs.spec, obs.player, obs.hand, obs.hand_sizes, obs.claimed
         )
         legal_set = set(legal_asks)
         if not belief.samples:
-            return self._greedy.select(obs)
+            return self._greedy.choose_from_belief(obs, belief)
 
         ask_votes: Counter[Move] = Counter()
         claim_votes: Counter[Move] = Counter()
         total_w = 0.0
-        for hands, w in belief.sampled_state_hands():
-            world = state_from_sample(obs, hands)
-            try:
-                move = _clairvoyant_action(world, self.rng, self.inner_depth)
-            except Exception:
-                continue
-            total_w += w
-            if move[0] == "ask" and move in legal_set:
-                ask_votes[move] += w
-            elif move[0] == "claim":
-                team = obs.spec.team(obs.player)
-                if all(obs.spec.team(p) == team for p in move[2]):
-                    claim_votes[move] += w
+        inference = self.engine.last_seconds
+        samples = len(belief.samples)
+        while True:
+            for hands, w in belief.sampled_state_hands():
+                if deadline is not None and time.perf_counter() >= deadline:
+                    break
+                world = state_from_sample(obs, hands)
+                try:
+                    move = _clairvoyant_action(world, self.rng, self.inner_depth)
+                except Exception:
+                    continue
+                total_w += w
+                if move[0] == "ask" and move in legal_set:
+                    ask_votes[move] += w
+                elif move[0] == "claim":
+                    team = obs.spec.team(obs.player)
+                    if all(obs.spec.team(p) == team for p in move[2]):
+                        claim_votes[move] += w
+
+            if deadline is None or time.perf_counter() >= deadline:
+                break
+            # Timed PIMC spends the remaining budget on fresh determinizations.
+            # Keep one batch for weighted votes, whose scale is batch-specific.
+            if self.engine.use_opponent_model:
+                break
+            next_belief = self.engine.infer(obs, deadline=deadline)
+            inference += self.engine.last_seconds
+            samples += len(next_belief.samples)
+            if not next_belief.samples:
+                break
+            belief = next_belief
+        self.engine.last_seconds = inference
+        self.engine.last_samples = samples
+        self.engine.last_marginals = belief.marginals
 
         if total_w > 0 and claim_votes:
             claim, cw = claim_votes.most_common(1)[0]
@@ -95,7 +122,7 @@ class PIMCAgent(Agent):
             top = max(ask_votes.values())
             best = [m for m, v in ask_votes.items() if v == top]
             return best[self.rng.randrange(len(best))]
-        return self._greedy.select(obs)
+        return self._greedy.choose_from_belief(obs, belief)
 
 
 def _clairvoyant_action(state, rng: random.Random, inner_depth: int) -> Move:

@@ -83,7 +83,8 @@ class ISMCTSAgent(Agent):
             self.name = "ismcts-om"
 
     def select(self, obs: Observation) -> Move:
-        deadline = None if self.time_budget is None else time.perf_counter() + self.time_budget
+        deadline = None if self.time_budget is None else time.perf_counter() + max(
+            0, self.time_budget - min(.003, .05 * self.time_budget))
         solo = _solo_claims(obs)
         if solo:
             return solo[0]

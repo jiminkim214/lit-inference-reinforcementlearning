@@ -1,0 +1,18 @@
+{
+  "deck": 48, "seed": 1000, "deals": 30, "max_plies": 1000, "samples": 32,
+  "iterations": 60, "pimc_depth": 1, "calibration_games": 30, "snapshots": 12,
+  "conditions": {
+    "baseline": {"teams": ["greedy", "random"]},
+    "pimc": {"teams": ["pimc", "greedy"]},
+    "search": {"teams": ["ismcts", "greedy"]},
+    "head-to-head": {"teams": ["ismcts", "pimc"]},
+    "timed": {"teams": ["ismcts", "pimc"], "seconds": 0.1},
+    "behavior": {"teams": ["ismcts-om", "ismcts"]},
+    "greedy-behavior": {"teams": ["greedy-om", "greedy"]},
+    "mixed-one": {"teams": ["ismcts+greedy+greedy", "greedy"]},
+    "mixed-two": {"teams": ["ismcts+ismcts+greedy", "greedy"]},
+    "budget-10": {"teams": ["ismcts", "greedy"], "iterations": 10},
+    "budget-25": {"teams": ["ismcts", "greedy"], "iterations": 25},
+    "budget-100": {"teams": ["ismcts", "greedy"], "iterations": 100}
+  }
+}

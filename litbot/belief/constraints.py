@@ -77,6 +77,8 @@ def constraints_from_obs(obs: Observation) -> Constraints:
                 # Target did not have the card at this moment. If it has not
                 # moved since (and never moved before), they still don't.
                 if unmoved[event.card]:
+                    # The asker also could not hold the requested card.
+                    forbidden[event.card] |= 1 << event.asker
                     forbidden[event.card] |= 1 << event.target
                 elif known[event.card] != event.target:
                     forbidden[event.card] |= 1 << event.target

@@ -16,56 +16,83 @@ from litbot.belief.constraints import (
     Constraints,
     assignment_consistent,
     constraints_from_obs,
+    hands_from_assignment,
+    reconstruct_initial,
 )
 from litbot.belief.enumerator import enumerate_consistent
-from litbot.game import Observation
+from litbot.game import AskEvent, Observation
 
 ENUMERATE_MAX_UNKNOWN = 7
 
 
-def _random_assignment(
-    cons: Constraints, rng: random.Random, attempts: int = 4000, *, deadline: float | None = None
-) -> Optional[dict[int, int]]:
-    unknown = cons.unknown_cards()
-    if not unknown:
-        return {}
-    n_p = cons.spec.n_players
-    for _ in range(attempts):
-        if deadline is not None and time.perf_counter() >= deadline:
-            return None
-        cap = cons.remaining_capacity()
-        if any(c < 0 for c in cap):
-            return None
-        order = unknown[:]
-        rng.shuffle(order)
-        asn: dict[int, int] = {}
-        ok = True
-        for card in order:
-            choices = [p for p in range(n_p) if cap[p] > 0 and not cons.is_forbidden(p, card)]
-            if not choices:
-                ok = False
-                break
-            p = rng.choice(choices)
-            asn[card] = p
-            cap[p] -= 1
-        if ok and all(c == 0 for c in cap):
-            return asn
-    return None
+def _requirements(obs, cons):
+    """Unknown cards have never moved. Reverse known transfers to recover
+    which asks require an additional stationary card in that half-suit.
+    Claimed suits have no unknown cards and can be ignored.
+    """
+    known = reconstruct_initial(hands_from_assignment(obs, {}, cons), obs)
+    required = set()
+    for event in obs.history:
+        if not isinstance(event, AskEvent):
+            continue
+        hs = obs.spec.halfsuit_of(event.card)
+        if obs.claimed[hs] >= 0:
+            continue
+        if not known[event.asker] & obs.spec.halfsuit_mask(hs):
+            required.add((event.asker, hs))
+        if event.success:
+            known[event.target] &= ~(1 << event.card)
+            known[event.asker] |= 1 << event.card
+    return required
 
 
-def _swap(asn: dict[int, int], cons: Constraints, rng: random.Random) -> bool:
-    """Try one random swap of two cards; mutate asn in place. Return whether swapped."""
-    cards = list(asn.keys())
-    if len(cards) < 2:
+def _matching(cons, required, rng):
+    """Match cards to hand slots, reserving one slot per required half-suit."""
+    slots = sorted(required)
+    for player, capacity in enumerate(cons.remaining_capacity()):
+        free = capacity - sum(p == player for p, _ in required)
+        if free < 0:
+            return None
+        slots.extend([(player, None)] * free)
+    choices = []
+    for player, hs in slots:
+        allowed = [c for c in cons.unknown_cards() if not cons.is_forbidden(player, c)
+                   and (hs is None or cons.spec.halfsuit_of(c) == hs)]
+        rng.shuffle(allowed)
+        choices.append(allowed)
+    owners = {}
+
+    def assign(slot, seen):
+        for card in choices[slot]:
+            if card in seen:
+                continue
+            seen.add(card)
+            if card not in owners or assign(owners[card], seen):
+                owners[card] = slot
+                return True
         return False
-    a, b = rng.sample(cards, 2)
+
+    for slot in sorted(range(len(slots)), key=lambda i: len(choices[i])):
+        if not assign(slot, set()):
+            return None
+    return {card: slots[slot][0] for card, slot in owners.items()}
+
+
+def _swap(asn, cons, rng, required, counts):
+    a, b = rng.sample(list(asn), 2)
     pa, pb = asn[a], asn[b]
-    if pa == pb:
-        return False
-    if cons.is_forbidden(pb, a) or cons.is_forbidden(pa, b):
-        return False
+    if pa == pb or cons.is_forbidden(pb, a) or cons.is_forbidden(pa, b):
+        return
+    ha, hb = cons.spec.halfsuit_of(a), cons.spec.halfsuit_of(b)
+    if ha != hb:
+        for key in ((pa, ha), (pb, hb)):
+            if key in required and counts[key] == 1:
+                return
+        counts[pa, ha] -= 1
+        counts[pb, hb] -= 1
+        counts[pa, hb] += 1
+        counts[pb, ha] += 1
     asn[a], asn[b] = pb, pa
-    return True
 
 
 def sample_worlds(
@@ -98,25 +125,17 @@ def sample_worlds(
             out.append((asn, w))
         return out
 
-    asn = _random_assignment(cons, rng, deadline=deadline)
-    if asn is None:
+    from collections import Counter
+
+    if deadline is not None and time.perf_counter() >= deadline:
         return []
-
-    # Mix until we land on a history-consistent state.
-    consistent = None
-    for _ in range(max(burn * 8, 400)):
-        if deadline is not None and time.perf_counter() >= deadline:
-            break
-        for _s in range(sweep):
-            _swap(asn, cons, rng)
-        if assignment_consistent(obs, asn, cons):
-            consistent = dict(asn)
-            break
-    if consistent is None:
-        # Last resort: return whatever cheap-constraint samples we can, unfiltered.
-        consistent = dict(asn)
-
-    asn = consistent
+    required = _requirements(obs, cons)
+    asn = _matching(cons, required, rng)
+    if asn is None or not assignment_consistent(obs, asn, cons):
+        return []
+    counts = Counter((p, cons.spec.halfsuit_of(c)) for c, p in asn.items())
+    for _ in range(burn):
+        _swap(asn, cons, rng, required, counts)
     samples: list[tuple[dict[int, int], float]] = []
     guard = 0
     max_tries = max(n_samples * 20, 200)
@@ -125,7 +144,7 @@ def sample_worlds(
         if deadline is not None and time.perf_counter() >= deadline:
             break
         for _s in range(sweep):
-            _swap(asn, cons, rng)
+            _swap(asn, cons, rng, required, counts)
         if not assignment_consistent(obs, asn, cons):
             continue
         w = 1.0 if opponent_weight is None else max(opponent_weight(asn), 1e-12)

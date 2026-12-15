@@ -1,0 +1,5 @@
+{
+  "deck": 12, "seed": 200, "deals": 0, "max_plies": 300, "samples": 32,
+  "iterations": 60, "pimc_depth": 1, "calibration_games": 12, "snapshots": 12,
+  "conditions": {}
+}
