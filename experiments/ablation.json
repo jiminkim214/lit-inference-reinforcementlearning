@@ -1,0 +1,13 @@
+{
+  "deck": 48, "seed": 5000, "deals": 30, "max_plies": 1000, "samples": 32,
+  "iterations": 60, "pimc_depth": 1, "calibration_games": 0, "snapshots": 12,
+  "conditions": {
+    "original": {"teams":["ismcts","greedy"]},
+    "guidance-only": {"teams":["ismcts-guidance-only","greedy"]},
+    "widening-only": {"teams":["ismcts-widening-only","greedy"]},
+    "claims-only": {"teams":["ismcts-claims-only","greedy"]},
+    "horizon-only": {"teams":["ismcts-horizon-only","greedy"]},
+    "guided": {"teams":["ismcts-guided","greedy"]},
+    "fixed-vs-pimc": {"teams":["ismcts-guided","pimc"]}
+  }
+}

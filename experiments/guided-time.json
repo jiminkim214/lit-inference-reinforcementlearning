@@ -1,0 +1,5 @@
+{
+ "deck":48, "seed":5000, "deals":30, "max_plies":1000, "samples":32,
+ "iterations":60, "pimc_depth":1, "calibration_games":0, "snapshots":12,
+ "conditions":{"guided-vs-pimc-100ms":{"teams":["ismcts-guided","pimc"],"seconds":0.1}}
+}

@@ -97,6 +97,9 @@ class ISMCTSAgent(Agent):
         if not worlds:
             return self._greedy.choose_from_belief(obs, belief)
 
+        immediate = self._before_search(obs, belief, worlds)
+        if immediate is not None:
+            return immediate
         root = _Node()
         team = obs.spec.team(obs.player)
         weights = [weight for _, weight in worlds]
@@ -121,6 +124,12 @@ class ISMCTSAgent(Agent):
         best = max(root.n.items(), key=lambda kv: kv[1])[0]
         return best
 
+    def _before_search(self, obs, belief, worlds):
+        return None
+
+    def _tree_moves(self, node, state, belief, team, at_root):
+        return _root_moves(state, belief, team) if at_root else _world_moves(state)
+
     def _iterate(self, root: _Node, state: GameState, root_team: int, belief) -> None:
         path: list[tuple[_Node, Move]] = []
         node = root
@@ -129,11 +138,8 @@ class ISMCTSAgent(Agent):
 
         # Selection / expansion
         while not s.is_terminal():
-            if at_root:
-                moves = _root_moves(s, belief, root_team)
-                at_root = False
-            else:
-                moves = _world_moves(s)
+            moves = self._tree_moves(node, s, belief, root_team, at_root)
+            at_root = False
             if not moves:
                 break
             for m in moves:
