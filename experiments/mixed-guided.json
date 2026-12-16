@@ -1,0 +1,17 @@
+{
+  "deck": 48,
+  "seed": 6000,
+  "deals": 30,
+  "max_plies": 1000,
+  "samples": 32,
+  "iterations": 60,
+  "pimc_depth": 1,
+  "calibration_games": 0,
+  "snapshots": 12,
+  "conditions": {
+    "mixed-one-guided": {"teams": ["ismcts-guided+greedy+greedy", "greedy"]},
+    "mixed-two-guided": {"teams": ["ismcts-guided+ismcts-guided+greedy", "greedy"]},
+    "full-guided": {"teams": ["ismcts-guided", "greedy"]},
+    "mixed-one-pimc": {"teams": ["pimc+greedy+greedy", "greedy"]}
+  }
+}

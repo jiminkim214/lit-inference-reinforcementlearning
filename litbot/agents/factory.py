@@ -27,6 +27,8 @@ def make_agent(kind: str, seed: Optional[int] = None, **kwargs) -> Agent:
         return VARIANTS[kind](seed=seed, **kwargs)
     if kind == "ismcts-guided":
         return GuidedISMCTSAgent(seed=seed, **kwargs)
+    if kind in ("ismcts-guided-om", "ismcts_guided_om"):
+        return GuidedISMCTSAgent(seed=seed, use_opponent_model=True, **kwargs)
     if kind in ("ismcts",):
         return ISMCTSAgent(seed=seed, **kwargs)
     if kind in ("ismcts-om",):
