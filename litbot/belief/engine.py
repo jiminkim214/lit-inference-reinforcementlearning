@@ -102,12 +102,14 @@ class BeliefEngine:
         n_samples: int = 64,
         use_opponent_model: bool = False,
         opponent_alpha: float = 1.5,
+        opponent_normalized: bool = False,
         seed: int = 0,
         method: str = "sample",
     ):
         self.n_samples = n_samples
         self.use_opponent_model = use_opponent_model
         self.opponent_alpha = opponent_alpha
+        self.opponent_normalized = opponent_normalized
         self.rng = random.Random(seed)
         self.last_marginals = None
         self.method = method  # "sample" | "enumerate" | "dp"
@@ -134,7 +136,13 @@ class BeliefEngine:
             )
             marg = _marginals_from_samples(obs.spec, cons, samples)
         if self.use_opponent_model and samples:
-            samples = reweight(obs, cons, samples, self.opponent_alpha)
+            samples = reweight(
+                obs,
+                cons,
+                samples,
+                self.opponent_alpha,
+                normalized=self.opponent_normalized,
+            )
             marg = _marginals_from_samples(obs.spec, cons, samples)
         self.last_samples = len(samples)
         self.last_seconds = time.perf_counter() - start

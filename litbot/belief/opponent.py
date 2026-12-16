@@ -46,15 +46,72 @@ def log_likelihood(
     return like
 
 
+def normalized_log_likelihood(
+    obs: Observation,
+    current_hands: list[int],
+    alpha: float = 0.5,
+) -> float:
+    """Log-likelihood normalizing each ask across the asker's eligible half-suits.
+
+    At each ask, the probability of choosing half-suit h is modeled as
+    n_h^alpha / sum_{h' in eligible} n_{h'}^alpha, where eligible half-suits
+    are unclaimed sets in which the asker holds between 1 and ranks_per_half-1
+    cards.
+    """
+    spec = obs.spec
+    hands = reconstruct_initial(current_hands, obs)
+    claimed = [False] * spec.n_halfsuits
+    like = 0.0
+    for event in obs.history:
+        if isinstance(event, AskEvent):
+            hs = spec.halfsuit_of(event.card)
+            asker_hand = hands[event.asker]
+            n = popcount(asker_hand & spec.halfsuit_mask(hs))
+            if n <= 0 or n >= spec.ranks_per_half:
+                return -math.inf
+            denom = 0.0
+            for h in range(spec.n_halfsuits):
+                if claimed[h]:
+                    continue
+                cnt = popcount(asker_hand & spec.halfsuit_mask(h))
+                if 0 < cnt < spec.ranks_per_half:
+                    denom += cnt ** alpha
+            if denom <= 0.0:
+                return -math.inf
+            like += alpha * math.log(n) - math.log(denom)
+            bit = 1 << event.card
+            if event.success:
+                hands[event.target] &= ~bit
+                hands[event.asker] |= bit
+        elif isinstance(event, ClaimEvent):
+            claimed[event.halfsuit] = True
+            hmask = spec.halfsuit_mask(event.halfsuit)
+            for p in range(spec.n_players):
+                hands[p] &= ~hmask
+    return like
+
+
 def likelihood_of_history(obs, current_hands, alpha=1.5):
     return math.exp(log_likelihood(obs, current_hands, alpha))
 
 
-def reweight(obs, cons, samples, alpha):
+def effective_sample_size(samples) -> float:
+    """Kish's effective sample size: (sum w)^2 / sum(w^2)."""
+    if not samples:
+        return 0.0
+    total = sum(w for _, w in samples)
+    sq = sum(w * w for _, w in samples)
+    if total <= 0.0 or sq <= 0.0:
+        return 0.0
+    return (total * total) / sq
+
+
+def reweight(obs, cons, samples, alpha, *, normalized: bool = False):
     """Subtract the maximum log likelihood to avoid overflow on long games."""
     from litbot.belief.constraints import hands_from_assignment
 
-    logs = [log_likelihood(obs, hands_from_assignment(obs, a, cons), alpha)
+    fn = normalized_log_likelihood if normalized else log_likelihood
+    logs = [fn(obs, hands_from_assignment(obs, a, cons), alpha)
             for a, _ in samples]
     peak = max(logs, default=-math.inf)
     if peak == -math.inf:
