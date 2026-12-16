@@ -114,12 +114,9 @@ Brier scores on that smaller subset cannot be compared to all-state scores.
 
 ## Supplementary human evaluation
 
-Recruit volunteers outside the team. Explain the required course title-page
-credit with name and NetID before participation. Keep identifying information
-separate from game logs. Record prior experience, give a practice round, then
-alternate which teammate condition is played first across participants.
-Use greedy opponents for both games. Record game ID, teammate type, score,
-the existing reasonableness rating and optional comments. Ask which teammate
-the participant preferred and why. Summarize within-person differences and
-report sample size and experience. Do not infer general playing strength from
-a small convenience sample. The Flask form writes web/data/feedback.jsonl.
+Follow the [facilitator guide](../web/README.md). Participants play two games
+with hidden teammate policies, one with Greedy and one with Guided ISMCTS,
+against Greedy opponents. The app alternates order and pairs ratings using
+a random code. Report completed pairs, exclusions, experience, the sample
+size for each rating and preference counts. Treat this small convenience
+sample as supplementary evidence.

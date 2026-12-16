@@ -84,7 +84,13 @@ Full-deck ISMCTS is aimed at a **one second per move** budget (`time_budget=1.0`
 python web/app.py
 ```
 
-Open `http://127.0.0.1:5000`, pick teammate and opponent agents, and play as seat 0. After the game a short feedback form is appended to `web/data/feedback.jsonl`.
+Open [LitBot locally](http://127.0.0.1:5000). Choose **Free play** for a demo.
+**Participant study** provides practice and two games with the teammate names
+hidden, followed by ratings and a preference question. Use one browser at a time.
+See the [facilitator guide](web/README.md) before enrolling participants.
+
+Run `python scripts/summarize_study.py` to export coded responses and paired
+summaries. Keep `web/data/` private and out of submission archives.
 
 Terminal play:
 
