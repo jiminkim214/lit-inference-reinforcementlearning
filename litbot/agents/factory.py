@@ -4,6 +4,7 @@ from typing import Optional
 
 from litbot.agents.base import Agent
 from litbot.agents.greedy import GreedyAgent
+from litbot.agents.guided import GuidedISMCTSAgent
 from litbot.agents.ismcts import ISMCTSAgent
 from litbot.agents.pimc import PIMCAgent
 from litbot.agents.random_agent import RandomAgent
@@ -21,6 +22,8 @@ def make_agent(kind: str, seed: Optional[int] = None, **kwargs) -> Agent:
         return PIMCAgent(seed=seed, **kwargs)
     if kind in ("pimc-om",):
         return PIMCAgent(seed=seed, use_opponent_model=True, **kwargs)
+    if kind == "ismcts-guided":
+        return GuidedISMCTSAgent(seed=seed, **kwargs)
     if kind in ("ismcts",):
         return ISMCTSAgent(seed=seed, **kwargs)
     if kind in ("ismcts-om",):

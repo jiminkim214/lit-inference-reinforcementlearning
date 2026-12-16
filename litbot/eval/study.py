@@ -21,7 +21,9 @@ def paired_games(config, condition, seed):
     if cap is not None:
         iterations = 1000000  # clock, not the normal iteration count, stops search
     options = {}
-    for name in ("greedy", "greedy-om", "pimc", "ismcts", "ismcts-om"):
+    for name in {agent for team in condition["teams"] for agent in team.split("+")}:
+        if name == "random":
+            continue
         kw = dict(n_samples=samples)
         if name.startswith("ismcts"):
             kw.update(iterations=iterations, time_budget=cap, rollout_cutoff=12)
