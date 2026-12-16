@@ -60,7 +60,8 @@ Tests cover game rules, hidden-card inference, agent decisions, replay, and pair
 | `pimc` | Perfect Information Monte Carlo (PIMC) votes across sampled deals |
 | `ismcts` | Information Set Monte Carlo Tree Search (ISMCTS) with claims in the tree |
 | `ismcts-guided` | Filter unlikely asks, widen the search gradually, and evaluate sequences until the turn ends |
-| `ismcts-om` / `greedy-om` / `pimc-om` | Same, with asking-behaviour likelihood weights |
+| `ismcts-guided-value` | Guided ISMCTS with a self-play `LinearValue` leaf evaluator at turn cutoffs |
+| `ismcts-om` / `greedy-om` / `pimc-om` / `ismcts-guided-om` | Same, with asking-behaviour likelihood weights |
 
 ```bash
 # Toy-deck duplicate: greedy vs random
@@ -121,5 +122,8 @@ python scripts/experiment.py experiments/pilot.json --out results/runs/pilot-exa
 1. [Original evaluation](experiments/README.md) covers inference accuracy, agent tournaments, and computational budgets.
 2. [Guided ISMCTS](experiments/guided.md) compares the revised agent with the original on fresh deals.
 3. [Ablation and equal-time study](experiments/ablation.md) tests individual changes and compares Guided ISMCTS with PIMC.
+4. [Opponent-model diagnosis](experiments/opponent.md) sweeps likelihood exponents and measures effective sample size collapse.
+5. [Mixed teams and iteration scaling](experiments/mixed-budget.md) tests Guided ISMCTS with Greedy teammates and across iteration/1 s budgets.
+6. [Self-play value function](experiments/value.md) trains a symmetric `LinearValue` model and evaluates `ismcts-guided-value`.
 
 The [summary](results/summary/README.md) contains the saved figures and aggregate data. Raw checkpoints and private replay logs stay local.

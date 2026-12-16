@@ -63,3 +63,11 @@ Guided won 26 of 60 games against greedy in its first evaluation and 17 of 60 in
 The [original study](../../experiments/README.md), [guided comparison](../../experiments/guided.md), and [ablation study](../../experiments/ablation.md) document the configurations and reproduction commands.
 
 Fixed work uses 60 ISMCTS iterations unless varied, 32 requested worlds and one-ply PIMC continuations. The paired intervals in contrasts.csv resample whole deals 20,000 times and are exploratory. Individual win-rate bounds in matches.csv use Hoeffding’s inequality. In contrasts.csv, points give half credit for draws and wins give none. The final row reports absolute timed performance.
+
+## Follow-up analyses
+
+Three additional studies (on separate deal seeds, without altering the three main rounds above) examine remaining questions from the proposal:
+
+- **[Opponent-model diagnosis](../../experiments/opponent.md)** ([CSV](opponent_diagnosis.csv) · [figure](opponent_diagnosis.png)): Replaying the 360 calibration positions (`seeds 1000–1029`), `alpha = 1.5` collapsed Kish's effective sample size to `10.16 / 31.75` (`6.79 / 32` in mid-game). Tempering to `alpha = 0.25` preserved `91.5%` ESS and slightly lowered Brier error from `0.1477` to `0.1470`.
+- **[Mixed teams and iteration scaling](../../experiments/mixed-budget.md)** ([mixed CSV](mixed_guided.csv) · [mixed figure](mixed_guided.png) · [budget CSV](guided_budget.csv) · [budget figure](guided_budget.png)): On `seeds 6000–6029`, one Guided ISMCTS seat with two Greedy teammates scored `25W–19D–16L` (`+0.45` sets) against three Greedy opponents. Sweeping `10` to `150` iterations (`seeds 7000–7029`) shifted margin from `−0.42` to `+0.42` (`p95 = 49.6 ms`), and a 1.0 s/move feasibility check completed with zero overruns (`max = 997.9 ms`).
+- **[Self-play value function](../../experiments/value.md)** ([training JSON](value_training.json) · [CSV](value_comparison.csv) · [figure](value_comparison.png)): A 24-feature team- and suit-symmetric `LinearValue` trained on 80 Greedy self-play games (`seeds 8000–8079`) achieved held-out validation $R^2 = 0.197$ ($r = 0.461$, `seeds 8080–8099`). Plugged into `ismcts-guided-value`, it beat `ismcts-guided` `31W–14D–15L` (`+0.90` sets, 95% CI `+0.32` to `+1.48`) on unseen deals (`seeds 9000–9029`).
