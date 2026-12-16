@@ -1,3 +1,9 @@
+# Results
+
+[Browse the experimental findings, tables, and figures](summary/README.md) from all three tournament rounds. The [study protocols](../README.md#reproduce-the-experiments) explain how to reproduce them.
+
+## Local tournament logs
+
 Tournament JSONL logs, calibration dumps, and trained value weights are written here.
 
 Use a fresh --out path per experiment. JSONL records append, while the summary

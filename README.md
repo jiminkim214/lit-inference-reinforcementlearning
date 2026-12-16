@@ -1,19 +1,41 @@
 # LitBot
 
-An agent for the six-player team card game **Literature**. Almost all of the skill in this game is inference: tracking where unseen cards can be, asking the questions most likely to succeed, and claiming half-suits at the right moment.
+LitBot plays **Literature**, a six-player card game where teammates must cooperate without discussing their hands. Can a player use the public history of asks and transfers to infer who holds each card and decide when to claim a set?
 
-The stack is:
+We built a rules engine, a probabilistic model of hidden hands, and agents that use those beliefs to choose moves. Under our [rules](RULES.md), any incorrect claim awards the half-suit to the opposing team. The first team to five half-suits wins.
 
-1. A precise rules engine with legal-move generation and a public history log
-2. A belief engine (constraint tracking, exact enumeration on small decks, a Markov sampler, optional opponent-model weighting)
-3. Agents: random, greedy, PIMC, ISMCTS, and ISMCTS with the opponent model
-4. Duplicate tournaments and belief calibration
-5. A Flask table for human evaluation
-6. A stretch-goal linear value function trained from self-play outcomes
+## Experimental results
 
-House rule (stricter than Pagat): **any incorrect claim gives the half-suit to the opponents.** First team to five half-suits wins. See [RULES.md](RULES.md).
+[Full findings](results/summary/README.md) · [Tournament results](results/summary/matches.csv) · [Decision metrics](results/summary/decisions.csv) · [Paired comparisons](results/summary/contrasts.csv)
+
+We ran **1,440 tournament games** across three rounds. Each matchup used 30 deals played twice, with teams swapping seats. Four games reached the move limit. Excluding both games in each affected pair left 1,432 games for outcome estimates.
+
+**Filtering unlikely asks produced the largest gain among the four changes tested individually.** Against greedy, that change alone improved the original agent’s average set margin by 3.85 sets per game. The full guided agent won one more game than the agent using ask guidance alone. The difference was too small to establish an advantage on these deals.
+
+![Wins, draws and losses against greedy for six ISMCTS variants, followed by two comparisons against PIMC](results/summary/comparison.png)
+
+**Guided ISMCTS and PIMC each won 18 games and drew 24** with a shared 100 ms decision budget. Guided ISMCTS averaged 88.6 ms per move and PIMC averaged 91.7 ms. Both occasionally exceeded the target.
+
+### Predicting hidden cards
+
+We scored predictions at 360 positions in 30 separate greedy self-play games. A lower Brier score means the predicted probabilities were closer to the observed card locations.
+
+| Inference method | Binary Brier score | Mean time per position |
+|---|---:|---:|
+| Uniform baseline | 0.1600 | <0.01 ms |
+| Dynamic programming | 0.1519 | 49.09 ms |
+| **Constraint-based sampling** | **0.1477** | **3.19 ms** |
+| Sampling with opponent modeling | 0.1636 | 4.68 ms |
+
+Constraint-based sampling was about 15 times faster than dynamic programming in this run. Weighting sampled hands by players’ asking behavior increased prediction error overall.
+
+![Predicted versus observed card ownership and prediction error by game stage](results/summary/beliefs.png)
+
+[Calibration data](results/summary/calibration.csv) · [Comparison figure (PDF)](results/summary/comparison.pdf) · [Calibration figure (PDF)](results/summary/beliefs.pdf)
 
 ## Setup
+
+Use Python 3.10 or later.
 
 ```bash
 python3 -m venv .venv
@@ -27,16 +49,17 @@ pip install -r requirements.txt
 pytest
 ```
 
-Checkpoint covered by the tests: the engine plays full random games with no rule violations; the toy-deck enumerator is ground truth for the sampler; greedy beats random on the 12-card deck.
+Tests cover game rules, hidden-card inference, agent decisions, replay, and paired tournament statistics.
 
 ## Agents
 
 | Name | Behaviour |
 | --- | --- |
-| `random` | Uniform legal ask; claims a half-suit held entirely in hand |
+| `random` | Choose a random legal ask and occasionally guess a claim |
 | `greedy` | Ask for the card with highest `P(target has it)` |
-| `pimc` | Sample worlds, play a clairvoyant greedy policy in each, vote |
-| `ismcts` | Single-observer information-set MCTS, claims as tree actions |
+| `pimc` | Perfect Information Monte Carlo (PIMC) votes across sampled deals |
+| `ismcts` | Information Set Monte Carlo Tree Search (ISMCTS) with claims in the tree |
+| `ismcts-guided` | Filter unlikely asks, widen the search gradually, and evaluate sequences until the turn ends |
 | `ismcts-om` / `greedy-om` / `pimc-om` | Same, with asking-behaviour likelihood weights |
 
 ```bash
@@ -76,17 +99,21 @@ litbot/          engine, belief, agents, eval, rl
 tests/           unit + checkpoint tests
 web/             Flask table
 scripts/         tournaments, calibration, profiling
+experiments/     study designs and configurations
+results/summary/ findings, tables, and figures
 RULES.md         edge-case rules spec
 ```
 
-The reinforcement-learning stretch goal is optional and sits in `litbot/rl`. Train it only after the belief and search stack is working.
+## Reproduce the experiments
 
-## Final report experiments
-
-See the [evaluation protocol](experiments/README.md) for paired tournaments,
-matched belief calibration, time and iteration budgets, and report figures.
-Run the pilot from the repository root with the dependencies installed.
+Start with a short pilot from the repository root. Choose a fresh output directory for a new run. Repeating the same command resumes saved checkpoints.
 
 ```bash
-python scripts/experiment.py experiments/pilot.json --out results/runs/verified
+python scripts/experiment.py experiments/pilot.json --out results/runs/pilot-example
 ```
+
+1. [Original evaluation](experiments/README.md) covers inference accuracy, agent tournaments, and computational budgets.
+2. [Guided ISMCTS](experiments/guided.md) compares the revised agent with the original on fresh deals.
+3. [Ablation and equal-time study](experiments/ablation.md) tests individual changes and compares Guided ISMCTS with PIMC.
+
+The [summary](results/summary/README.md) contains the saved figures and aggregate data. Raw checkpoints and private replay logs stay local.
