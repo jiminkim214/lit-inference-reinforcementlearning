@@ -1,40 +1,25 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>LitBot — Literature</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-  <main class="setup">
-    <h1>LitBot</h1>
-    <p class="lede">Play Literature as one seat on a six-player table. Your teammates sit on your left and right’s opposite chairs (even seats). No table talk — deduction only.</p>
-    <form action="{{ url_for('new') }}" method="post" class="panel">
-      <label>
-        Teammates
-        <select name="teammate">
-          <option value="greedy">Greedy</option>
-          <option value="ismcts">ISMCTS</option>
-          <option value="pimc">PIMC</option>
-          <option value="random">Random</option>
-        </select>
-      </label>
-      <label>
-        Opponents
-        <select name="opponent">
-          <option value="greedy">Greedy</option>
-          <option value="ismcts">ISMCTS</option>
-          <option value="pimc">PIMC</option>
-          <option value="random">Random</option>
-        </select>
-      </label>
-      <label>
-        Seed (optional)
-        <input type="number" name="seed" placeholder="random">
-      </label>
-      <button type="submit">Deal</button>
-    </form>
-    <p class="hint">First team to 5 half-suits wins. Wrong claims go to the other team.</p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block body %}
+<div class="hero">
+<div><div class="tag">The team card game</div><h1>Literature</h1>
+<p>Track the asks. Find the missing cards.<br>Claim five sets with your two AI teammates.</p></div>
+<div class="fan" aria-hidden="true"><i>Q<br>♣</i><i>K<br>♥</i><i>A<br>♠</i></div>
+</div>
+<div class="modes">
+<form action="{{url_for('new')}}" method="post" class="panel stack">
+<input type="hidden" name="mode" value="free">
+<h2>Free play</h2><p>Choose a lineup for a single game. Free play is excluded from the study.</p>
+{% for field,title in [('teammate','Teammates'),('opponent','Opponents')] %}
+<label>{{ title }}<select name="{{field}}">{% for key,label in policies.items() %}<option value="{{key}}">{{ label }}</option>{% endfor %}</select></label>
+{% endfor %}
+<label>Deal seed (optional)<input name="seed" type="number" min="0" max="2147483647" placeholder="Random deal"></label>
+<button>Deal cards</button></form>
+<form action="{{url_for('new')}}" method="post" class="panel stack study">
+<input type="hidden" name="mode" value="study">
+<h2>Participant study</h2><p>Practice first. Then play two games with different teammates, rate each team and choose a favorite. The AI names stay hidden.</p>
+<label>Literature experience<select name="experience" required><option value="">Choose your experience</option>{% for level in experience %}<option>{{level}}</option>{% endfor %}</select></label>
+<p class="muted">This voluntary study saves moves, scores and feedback locally under a random code. Leave names out of comments. The course requires participant names and NetIDs for report credit. Give these separately to the facilitator. You can stop at any time.</p>
+<label class="check"><input type="checkbox" required name="agree" value="yes">I understand and agree to participate.</label>
+<button>Start practice</button></form>
+</div>
+{% endblock %}

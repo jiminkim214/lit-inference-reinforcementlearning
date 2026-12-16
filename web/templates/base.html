@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LitBot · Literature</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+<script defer src="{{ url_for('static',filename='table.js') }}"></script>
+</head>
+<body>
+<main>
+<header><div class="brand"><span>♠</span> LitBot</div>
+{% if gid %}<div class="tag">{{ ('Practice' if not number else 'Game ' ~ number ~ ' of 2') if study else 'Free play' }}</div>{% endif %}
+<details class="rules"><summary>How to play</summary>
+<div class="panel">
+<h2>First to five sets</h2>
+<p>You’re P0. P2 and P4 are your teammates. P1, P3 and P5 are opponents. No table talk.</p>
+<p>Each suit has two sets of six cards. Low runs from 2 to 7. High runs from 9 to ace. There are no 8s.</p>
+<p><b>Ask.</b> Pick a missing card from a set you hold, then an opponent. A hit gives you the card and another turn. A miss gives that opponent the turn.</p>
+<p><b>Claim.</b> When your team has a whole set, name the owner of each card. Get any one wrong and the opponents score. The cards leave play and you keep the turn.</p>
+<p><b>Empty hand?</b> Pass to a teammate with cards. If your team is out, designate an opponent. A 4–4 finish is a draw.</p>
+</div></details>
+</header>
+{% block body %}{% endblock %}
+<footer>Literature &nbsp; · &nbsp; Six seats &nbsp; · &nbsp; 48 cards</footer>
+</main>
+</body></html>
